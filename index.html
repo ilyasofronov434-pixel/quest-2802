@@ -1,0 +1,753 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Ева, тебе письмо</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; }
+  body {
+    background: radial-gradient(circle at center, #260e1f 0%, #0f050c 100%);
+    color: #fff;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    height: 100vh;
+    overflow: hidden;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    text-align: center;
+  }
+  .screen {
+    position: absolute;
+    inset: 0;
+    display: none;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+    padding: 20px;
+  }
+  .screen.active { display: flex; }
+
+  .card-glass {
+    background: rgba(255, 255, 255, 0.04);
+    border: 1px solid rgba(255, 182, 213, 0.15);
+    backdrop-filter: blur(10px);
+    padding: 36px 24px;
+    border-radius: 28px;
+    box-shadow: 0 20px 50px rgba(0, 0, 0, 0.6);
+    max-width: 340px;
+    width: 100%;
+    animation: fadeIn 0.8s ease;
+  }
+  @keyframes fadeIn { from { opacity: 0; transform: translateY(15px); } to { opacity: 1; transform: translateY(0); } }
+
+  h1 { font-size: 22px; font-weight: 600; margin-bottom: 10px; letter-spacing: -0.3px; }
+  .hint { font-size: 15px; font-style: italic; color: #d8a7c1; margin-bottom: 26px; }
+  input[type="text"] {
+    width: 100%;
+    padding: 14px 18px;
+    border-radius: 16px;
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    background: rgba(82, 56, 72, 0.6);
+    color: #fff;
+    font-size: 16px;
+    text-align: center;
+    outline: none;
+    margin-bottom: 14px;
+  }
+  input[type="text"]:focus {
+    border-color: #e6679c;
+    box-shadow: 0 0 15px rgba(230, 103, 156, 0.25);
+  }
+  input[type="text"]::placeholder { color: #a8899c; }
+  .btn-pink {
+    width: 100%;
+    padding: 14px 18px;
+    border-radius: 16px;
+    border: none;
+    background: linear-gradient(135deg, #ff75ad 0%, #d94a84 100%);
+    color: #fff;
+    font-size: 16px;
+    font-weight: 600;
+    cursor: pointer;
+    box-shadow: 0 8px 25px rgba(230, 103, 156, 0.45);
+  }
+  .btn-pink:active { transform: scale(0.96); }
+  .error-msg { color: #ff6b8b; font-size: 13px; margin-top: 12px; height: 18px; font-weight: 500; }
+
+  .envelope-wrapper {
+    position: relative;
+    width: 300px;
+    height: 195px;
+    background: linear-gradient(145deg, #f9f3ea, #e8dccb);
+    border-radius: 10px;
+    box-shadow: 0 20px 50px rgba(0,0,0,0.75), 0 0 30px rgba(230, 103, 156, 0.15);
+    cursor: pointer;
+    margin-bottom: 24px;
+    overflow: hidden;
+    animation: float 3s ease-in-out infinite;
+  }
+  @keyframes float { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-8px); } }
+  .envelope-flap {
+    position: absolute;
+    top: 0; left: 0;
+    width: 0; height: 0;
+    border-left: 150px solid transparent;
+    border-right: 150px solid transparent;
+    border-top: 112px solid #dfd0bc;
+    transform-origin: top;
+    transition: transform 0.6s ease;
+    z-index: 3;
+  }
+  .envelope-wrapper.open { animation: none; }
+  .envelope-wrapper.open .envelope-flap { transform: rotateX(180deg); }
+  .seal {
+    position: absolute;
+    top: 78px; left: 50%;
+    transform: translateX(-50%);
+    width: 50px; height: 50px;
+    background: radial-gradient(circle at 30% 30%, #d9384e, #8f1425);
+    border: 2px solid #f06578;
+    border-radius: 50%;
+    box-shadow: 0 5px 15px rgba(0,0,0,0.5);
+    z-index: 4;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    font-size: 20px;
+    transition: opacity 0.3s, transform 0.3s;
+  }
+  .envelope-wrapper.open .seal { opacity: 0; transform: translateX(-50%) scale(1.6); }
+  .letter-sheet {
+    position: absolute;
+    bottom: 12px; left: 16px; right: 16px;
+    height: 160px;
+    background: #fff;
+    color: #222;
+    padding: 18px;
+    border-radius: 6px;
+    font-size: 14px;
+    z-index: 2;
+    transition: transform 0.7s ease 0.25s;
+  }
+  .envelope-wrapper.open .letter-sheet { transform: translateY(-85px); }
+
+  #screen-boot {
+    background: #000;
+    color: #0f0;
+    font-family: "Courier New", monospace;
+    align-items: flex-start;
+    justify-content: flex-start;
+    text-align: left;
+    font-size: 13px;
+  }
+  .skull-box {
+    position: absolute;
+    inset: 0;
+    display: none;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+    background: #000;
+    z-index: 5;
+  }
+  .skull-svg {
+    width: 115px;
+    height: 115px;
+    fill: #fff;
+    margin-bottom: 18px;
+    filter: drop-shadow(4px 0 0 #ff003c) drop-shadow(-4px 0 0 #00f0ff);
+    animation: skullGlitch 0.18s infinite;
+  }
+  @keyframes skullGlitch {
+    0% { transform: translate(0, 0) scale(1); }
+    25% { transform: translate(-3px, 2px) scale(1.04); }
+    50% { transform: translate(3px, -2px) scale(0.98); }
+    75% { transform: translate(-2px, -1px) scale(1.03); }
+    100% { transform: translate(2px, 1px) scale(1); }
+  }
+  .glitch-text {
+    font-size: 26px;
+    font-weight: bold;
+    letter-spacing: 4px;
+    color: #fff;
+    text-shadow: 3px 0 #ff003c, -3px 0 #00f0ff;
+    animation: shake 0.15s infinite;
+  }
+  @keyframes shake {
+    0% { transform: translate(2px, 1px); }
+    25% { transform: translate(-2px, -2px); }
+    50% { transform: translate(3px, -1px); }
+    75% { transform: translate(-1px, 2px); }
+    100% { transform: translate(1px, -1px); }
+  }
+  #screen-reaper {
+    background: #800000;
+    color: #fff;
+    font-family: "Courier New", monospace;
+    animation: redFlash 0.35s infinite alternate;
+  }
+  @keyframes redFlash {
+    from { background-color: #6b0000; }
+    to { background-color: #a80000; }
+  }
+  .reaper-art {
+    font-size: 11px;
+    line-height: 1.05;
+    font-weight: bold;
+    text-align: left;
+    white-space: pre;
+    color: #fff;
+    text-shadow: 2px 2px 0 #000;
+    animation: shake 0.2s infinite;
+  }
+  .author-tag {
+    position: fixed;
+    bottom: 14px;
+    right: 16px;
+    font-family: "Courier New", monospace;
+    font-size: 13px;
+    font-weight: bold;
+    color: rgba(255, 255, 255, 0.8);
+    letter-spacing: 1px;
+  }
+
+  #screen-panic {
+    background: #080000;
+    color: #ff2a2a;
+    font-family: "Courier New", monospace;
+    align-items: flex-start;
+    justify-content: flex-start;
+    text-align: left;
+    padding: 16px;
+  }
+  .panic-header {
+    width: 100%;
+    background: #ff0000;
+    color: #000;
+    font-weight: bold;
+    padding: 6px 10px;
+    margin-bottom: 12px;
+    text-align: center;
+    animation: blink 0.3s infinite;
+  }
+  @keyframes blink { 50% { opacity: 0.2; } }
+  .progress-wrap {
+    width: 100%;
+    border: 1px solid #ff2a2a;
+    height: 18px;
+    margin: 12px 0;
+    padding: 2px;
+  }
+  .progress-bar {
+    height: 100%;
+    width: 0%;
+    background: #ff2a2a;
+    transition: width 0.1s linear;
+  }
+  .panic-log { font-size: 12px; line-height: 1.5; color: #ff8080; }
+  .fake-win {
+    position: fixed;
+    background: #1a0000;
+    border: 2px solid #ff0000;
+    color: #fff;
+    padding: 12px;
+    width: 245px;
+    font-size: 12px;
+    box-shadow: 0 10px 25px rgba(0,0,0,0.9);
+    z-index: 20;
+  }
+  .fake-win-title {
+    background: #ff0000;
+    color: #000;
+    font-weight: bold;
+    padding: 2px 6px;
+    margin: -12px -12px 8px -12px;
+    display: flex;
+    justify-content: space-between;
+  }
+
+  #screen-hack {
+    background: #0000aa;
+    color: #fff;
+    font-family: "Courier New", monospace;
+    padding: 16px;
+  }
+  .hack-badge {
+    background: #fff;
+    color: #0000aa;
+    font-weight: bold;
+    padding: 5px 12px;
+    margin-bottom: 14px;
+    font-size: 15px;
+  }
+  .timer-box {
+    color: #ffff00;
+    font-size: 18px;
+    font-weight: bold;
+    margin-bottom: 12px;
+    border: 1px dashed #ffff00;
+    padding: 4px 12px;
+  }
+  .hack-text {
+    font-size: 13px;
+    line-height: 1.4;
+    text-align: left;
+    max-width: 400px;
+    margin-bottom: 16px;
+  }
+  .tg-hint {
+    color: #00ffff;
+    font-weight: bold;
+    margin-top: 8px;
+    display: block;
+  }
+  .hack-input {
+    background: #000066 !important;
+    border: 2px solid #fff !important;
+    border-radius: 0 !important;
+    font-family: "Courier New", monospace;
+    color: #0f0 !important;
+    letter-spacing: 4px;
+    max-width: 260px;
+  }
+  .hack-btn {
+    background: #ccc;
+    color: #000;
+    border: 2px outset #fff;
+    padding: 10px 24px;
+    font-family: "Courier New", monospace;
+    font-weight: bold;
+    cursor: pointer;
+    margin-top: 6px;
+  }
+  .alert-popup {
+    position: fixed;
+    background: #bb0000;
+    border: 3px solid #fff;
+    padding: 20px;
+    max-width: 300px;
+    font-weight: bold;
+    display: none;
+    z-index: 30;
+    box-shadow: 0 0 0 100vmax rgba(0,0,0,0.7);
+    animation: shake 0.15s infinite;
+  }
+
+  #screen-final .card-glass {
+    border-color: rgba(255, 117, 173, 0.35);
+    box-shadow: 0 20px 60px rgba(230, 103, 156, 0.25);
+  }
+  .heart-beat {
+    font-size: 52px;
+    margin-bottom: 16px;
+    display: inline-block;
+    animation: heartPulse 0.8s infinite alternate;
+  }
+  @keyframes heartPulse { from { transform: scale(1); } to { transform: scale(1.2); } }
+
+  #screen-video {
+    background: #000;
+    padding: 0;
+  }
+  .full-video {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+
+  #screen-edit {
+    background: #0a0308;
+    padding: 0;
+  }
+  .edit-frame {
+    position: relative;
+    width: 100%;
+    height: 100%;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    overflow: hidden;
+  }
+  .edit-photo {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    animation: editZoom 0.35s ease-out;
+  }
+  @keyframes editZoom {
+    0% { transform: scale(1.22) rotate(-1.5deg); filter: brightness(1.8); }
+    100% { transform: scale(1.02) rotate(0deg); filter: brightness(1); }
+  }
+  .flash-overlay {
+    position: absolute;
+    inset: 0;
+    background: #fff;
+    opacity: 0;
+    pointer-events: none;
+    z-index: 10;
+  }
+  .flash-active { animation: flashAnim 0.25s ease-out; }
+  @keyframes flashAnim { 0% { opacity: 0.85; } 100% { opacity: 0; } }
+  .edit-caption {
+    position: absolute;
+    bottom: 45px;
+    background: rgba(15, 5, 12, 0.65);
+    backdrop-filter: blur(8px);
+    border: 1px solid rgba(255, 182, 213, 0.3);
+    padding: 12px 24px;
+    border-radius: 20px;
+    font-size: 20px;
+    font-weight: 600;
+    color: #fff;
+    text-shadow: 0 2px 10px rgba(0,0,0,0.6);
+    opacity: 0;
+    transition: opacity 0.6s ease;
+    z-index: 15;
+  }
+</style>
+</head>
+<body>
+
+  <div id="screen-1" class="screen active">
+    <div class="card-glass">
+      <h1>Эта эмоция закрыта словом</h1>
+      <p class="hint">Когда я написал тебе в первый раз в ТГ?</p>
+      <input type="text" id="secret-input" placeholder="введи дату..." autocomplete="off">
+      <button class="btn-pink" id="check-btn">Открыть</button>
+      <div class="error-msg" id="error-msg"></div>
+    </div>
+  </div>
+
+  <div id="screen-2" class="screen">
+    <h1 style="margin-bottom: 28px;">Ева, тебе письмо</h1>
+    <div class="envelope-wrapper" id="envelope">
+      <div class="envelope-flap"></div>
+      <div class="seal">❤</div>
+      <div class="letter-sheet">Расшифровка послания...</div>
+    </div>
+    <p class="hint">нажми на конверт</p>
+  </div>
+
+  <div id="screen-boot" class="screen">
+    <div id="boot-log"></div>
+    <div class="skull-box" id="skull-box">
+      <svg class="skull-svg" viewBox="0 0 24 24">
+        <path d="M12 2C6.48 2 2 6.03 2 11c0 3.1 1.72 5.83 4.35 7.45L6 22h12l-.35-3.55C20.28 16.83 22 14.1 22 11c0-4.97-4.48-9-10-9zm-3.5 11.5c-1.38 0-2.5-1.12-2.5-2.5s1.12-2.5 2.5-2.5 2.5 1.12 2.5 2.5-1.12 2.5-2.5 2.5zm3.5 2.5l-1.5-2h3l-1.5 2zm3.5-2.5c-1.38 0-2.5-1.12-2.5-2.5s1.12-2.5 2.5-2.5 2.5 1.12 2.5 2.5-1.12 2.5-2.5 2.5z"/>
+      </svg>
+      <div class="glitch-text">ВАС ЗАМЕТИЛИ</div>
+    </div>
+  </div>
+
+  <div id="screen-reaper" class="screen">
+<pre class="reaper-art">
+               ...
+             ;::::;
+           ;::::; :;
+         ;:::::'   :;
+        ;:::::;     ;.
+       ,:::::'       ;           OOO\
+       ::::::;       ;          OOOOO\
+       ;:::::;       ;         OOOOOOOO
+      ,;::::::;     ;'         / OOOOOOO
+    ;:::::::::`. ,,,;.        /  / DOOOOOO
+  .';:::::::::::::::::;,     /  /     DOOOO
+ ,::::::;::::::;;;;::::;,   /  /        DOOO
+;`::::::`'::::::;;;::::: ,#/  /          DOOO
+:`:::::::`;::::::;;::: ;::#  /            DOOO
+::`:::::::`;:::::::: ;::::# /              DOO
+`:`:::::::`;:::::: ;::::::#/               DOO
+ :::`:::::::`;; ;:::::::::##                OO
+ ::::`:::::::`;::::::::;:::#                OO
+ `:::::`::::::::::::;'`:;::#                O
+  `:::::`::::::::;' /  / `:#
+   ::::::`:::::;'  /  /   `#
+</pre>
+    <div class="author-tag">by Ghos7t77</div>
+  </div>
+
+  <div id="screen-panic" class="screen">
+    <div class="panic-header">⚠ CRITICAL SYSTEM OVERRIDE ⚠</div>
+    <div style="font-size: 13px;">Шифрование системных разделов... <span id="pct">0</span>%</div>
+    <div class="progress-wrap"><div class="progress-bar" id="p-bar"></div></div>
+    <div class="panic-log" id="panic-log"></div>
+    <div class="author-tag">by Ghos7t77</div>
+  </div>
+
+  <div id="screen-hack" class="screen">
+    <div class="hack-badge">Устройство заблокировано!</div>
+    <div class="timer-box" id="timer">47:59:59</div>
+    <div class="hack-text">
+      УПС! Вы подверглись хакерской атаке и теперь ваше устройство полностью заблокировано, а все системные разделы и файлы зашифрованы.<br><br>
+      Любые действия, связанные с попыткой обмануть систему или закрыть окно, нанесут непоправимый вред вашему устройству и приведут к полному удалению всех данных. У вас есть 48 часов, чтобы ввести код разблокировки.
+      <span class="tg-hint">Чтобы узнать код, напиши мне в Telegram</span>
+    </div>
+    <div style="margin-bottom: 8px; font-size: 14px;">Введите код разблокировки:</div>
+    <input type="text" id="unlock-input" class="hack-input" placeholder="****">
+    <button class="hack-btn" id="unlock-btn">Enter [Ввод]</button>
+    <div id="hack-error" style="color: #ff5555; font-size: 12px; margin-top: 10px;"></div>
+    <div class="alert-popup" id="alert-popup">
+      Замечена и остановлена попытка обмануть систему!
+    </div>
+    <div class="author-tag">by Ghos7t77</div>
+  </div>
+
+  <div id="screen-final" class="screen">
+    <div class="card-glass">
+      <div class="heart-beat">❤️</div>
+      <h1>я тебя очень люблю</h1>
+    </div>
+  </div>
+
+  <div id="screen-video" class="screen">
+    <video id="intro-video" class="full-video" src="video.mp4" playsinline></video>
+  </div>
+
+  <div id="screen-edit" class="screen">
+    <div class="edit-frame">
+      <div class="flash-overlay" id="flash"></div>
+      <img id="edit-img" class="edit-photo" src="1.jpg" alt="">
+      <div class="edit-caption" id="edit-caption">я тебя очень люблю ❤️</div>
+    </div>
+  </div>
+<script>
+const SECRET_WORDS = ["28 февраля", "28.02", "28.02.2026", "28.02.2025", "28.02.26", "28.02.25", "28 фев"];
+const UNLOCK_CODE = "7381";
+const PHOTOS = ["1.jpg", "2.jpg", "3.jpg", "4.jpg"];
+
+let audioCtx;
+function playBeep(freq, duration, type) {
+  try {
+    if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    const osc = audioCtx.createOscillator();
+    const gain = audioCtx.createGain();
+    osc.type = type || 'sawtooth';
+    osc.frequency.value = freq || 180;
+    gain.gain.setValueAtTime(0.15, audioCtx.currentTime);
+    gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + (duration || 0.25));
+    osc.connect(gain);
+    gain.connect(audioCtx.destination);
+    osc.start();
+    osc.stop(audioCtx.currentTime + (duration || 0.25));
+  } catch (e) {}
+}
+
+function vibrate(pattern) {
+  if (navigator.vibrate) navigator.vibrate(pattern);
+}
+
+function showScreen(id) {
+  document.querySelectorAll('.screen').forEach(function(s) {
+    s.classList.remove('active');
+  });
+  document.getElementById(id).classList.add('active');
+}
+
+const checkBtn = document.getElementById('check-btn');
+const secretInput = document.getElementById('secret-input');
+const errorMsg = document.getElementById('error-msg');
+
+function verifyAnswer() {
+  const val = secretInput.value.trim().toLowerCase();
+  if (!val) return;
+  checkBtn.textContent = "проверяю...";
+  setTimeout(function() {
+    if (SECRET_WORDS.includes(val)) {
+      showScreen('screen-2');
+    } else {
+      checkBtn.textContent = "Открыть";
+      errorMsg.textContent = "Неверно, вспоминай лучше!";
+      vibrate(100);
+    }
+  }, 550);
+}
+
+checkBtn.addEventListener('click', verifyAnswer);
+secretInput.addEventListener('keypress', function(e) {
+  if (e.key === 'Enter') verifyAnswer();
+});
+
+const envelope = document.getElementById('envelope');
+envelope.addEventListener('click', function() {
+  if (envelope.classList.contains('open')) return;
+  envelope.classList.add('open');
+  setTimeout(startPrank, 1200);
+});
+
+function startPrank() {
+  showScreen('screen-boot');
+  const log = document.getElementById('boot-log');
+  const lines = [
+    "Booting kernel . . .",
+    "Boot error: 0x03527737",
+    "Boot error: 0x0266712 [SYSTEM_LOCK]",
+    "Bypassing device security...",
+    "Root privileges: GRANTED",
+    "Overwriting boot sector..."
+  ];
+  let i = 0;
+  const interval = setInterval(function() {
+    if (i < lines.length) {
+      log.innerHTML += lines[i] + "<br>";
+      playBeep(120 + i * 30, 0.08, 'square');
+      i++;
+    } else {
+      clearInterval(interval);
+      log.style.display = 'none';
+      document.getElementById('skull-box').style.display = 'flex';
+      playBeep(95, 0.7, 'sawtooth');
+      vibrate([200, 100, 300]);
+      setTimeout(function() {
+        showScreen('screen-reaper');
+        playBeep(70, 0.9, 'sawtooth');
+        vibrate([300, 100, 300]);
+        setTimeout(startPanicStage, 1600);
+      }, 1300);
+    }
+  }, 160);
+}
+
+function startPanicStage() {
+  showScreen('screen-panic');
+  const pBar = document.getElementById('p-bar');
+  const pct = document.getElementById('pct');
+  const pLog = document.getElementById('panic-log');
+  const panicScreen = document.getElementById('screen-panic');
+
+  const logs = [
+    "> Взлом ядра системы... ВЫПОЛНЕНО",
+    "> Блокировка системных разделов (System32)...",
+    "> Шифрование внутренней памяти устройства...",
+    "> Отключение кнопок управления и сброса...",
+    "> Загрузка критической нагрузки на процессор...",
+    "> Установка пароля на загрузчик..."
+  ];
+
+  const popups = [
+    { title: "SYSTEM_ALERT", text: "Доступ к управлению устройством перехвачен!" },
+    { title: "KERNEL_PANIC", text: "Блокировка главного загрузчика завершена..." },
+    { title: "FATAL_ERROR", text: "Попытка отката системы отклонена!" }
+  ];
+
+  let progress = 0;
+  let logIdx = 0;
+  let popIdx = 0;
+
+  const timer = setInterval(function() {
+    progress += 4;
+    if (progress > 100) progress = 100;
+    pBar.style.width = progress + "%";
+    pct.textContent = progress;
+
+    if (progress % 16 === 0 && logIdx < logs.length) {
+      pLog.innerHTML += logs[logIdx] + "<br>";
+      playBeep(300 + logIdx * 50, 0.1, 'square');
+      logIdx++;
+    }
+
+    if (progress % 28 === 0 && popIdx < popups.length) {
+      const win = document.createElement('div');
+      win.className = 'fake-win';
+      win.style.top = (25 + popIdx * 18) + "%";
+      win.style.left = (10 + popIdx * 12) + "%";
+      win.innerHTML = '<div class="fake-win-title"><span>' + popups[popIdx].title + '</span><span>X</span></div><div>' + popups[popIdx].text + '</div>';
+      panicScreen.appendChild(win);
+      playBeep(650, 0.15, 'sawtooth');
+      vibrate(150);
+      popIdx++;
+    }
+
+    if (progress >= 100) {
+      clearInterval(timer);
+      setTimeout(function() {
+        showScreen('screen-hack');
+        startCountdown();
+      }, 700);
+    }
+  }, 110);
+}
+
+function startCountdown() {
+  let seconds = 48 * 3600 - 1;
+  const timerEl = document.getElementById('timer');
+  setInterval(function() {
+    seconds--;
+    const h = String(Math.floor(seconds / 3600)).padStart(2, '0');
+    const m = String(Math.floor((seconds % 3600) / 60)).padStart(2, '0');
+    const s = String(seconds % 60).padStart(2, '0');
+    timerEl.textContent = h + ":" + m + ":" + s;
+  }, 1000);
+}
+
+const unlockBtn = document.getElementById('unlock-btn');
+const unlockInput = document.getElementById('unlock-input');
+const hackError = document.getElementById('hack-error');
+const alertPopup = document.getElementById('alert-popup');
+
+function verifyUnlock() {
+  const code = unlockInput.value.trim();
+  if (code === UNLOCK_CODE) {
+    showScreen('screen-final');
+    setTimeout(startVideoStage, 2000);
+  } else {
+    hackError.textContent = "Ошибка! Введённый код не совпадает с ключом разблокировки.";
+    alertPopup.style.display = 'block';
+    playBeep(140, 0.4, 'sawtooth');
+    vibrate([150, 50, 150]);
+    setTimeout(function() {
+      alertPopup.style.display = 'none';
+    }, 1500);
+  }
+}
+
+function startVideoStage() {
+  showScreen('screen-video');
+  const video = document.getElementById('intro-video');
+  video.play().catch(function() {
+    startPhotoEdit();
+  });
+  video.onended = function() {
+    startPhotoEdit();
+  };
+}
+
+function startPhotoEdit() {
+  showScreen('screen-edit');
+  const img = document.getElementById('edit-img');
+  const flash = document.getElementById('flash');
+  const caption = document.getElementById('edit-caption');
+  let idx = 0;
+
+  function triggerFlash() {
+    flash.classList.remove('flash-active');
+    void flash.offsetWidth;
+    flash.classList.add('flash-active');
+  }
+
+  triggerFlash();
+  let loops = 0;
+  const maxLoops = PHOTOS.length * 2;
+
+  const editTimer = setInterval(function() {
+    idx = (idx + 1) % PHOTOS.length;
+    img.src = PHOTOS[idx];
+    img.style.animation = 'none';
+    void img.offsetWidth;
+    img.style.animation = 'editZoom 0.35s ease-out';
+    triggerFlash();
+    loops++;
+
+    if (loops >= maxLoops) {
+      clearInterval(editTimer);
+      caption.style.opacity = '1';
+    }
+  }, 350);
+}
+
+unlockBtn.addEventListener('click', verifyUnlock);
+unlockInput.addEventListener('keypress', function(e) {
+  if (e.key === 'Enter') verifyUnlock();
+});
+</script>
+</body>
+</html>
